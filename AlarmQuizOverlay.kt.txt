@@ -1,0 +1,558 @@
+package com.example.ui.screens
+
+import android.media.AudioAttributes
+import android.media.MediaPlayer
+import android.media.RingtoneManager
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.ui.ActiveQuizChallenge
+import com.example.ui.QuizGatePurpose
+import com.example.ui.theme.CoralAlert
+import com.example.ui.theme.ElectricBlue
+import com.example.ui.theme.MidnightNavy
+import com.example.ui.theme.MintSuccess
+import com.example.ui.theme.SlateContainer
+import com.example.ui.theme.SlateOutline
+import com.example.ui.theme.WarmAmber
+import com.example.ui.theme.WarmAmberContainer
+
+@Composable
+fun AlarmQuizOverlay(
+    challenge: ActiveQuizChallenge,
+    onSelectOption: (Int) -> Unit,
+    onUpdateTypedAnswer: (String) -> Unit,
+    onSubmitAnswer: () -> Unit,
+    onNextQuestion: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    var isMuted by remember { mutableStateOf(false) }
+
+    val isAlarmGate = challenge.purpose == QuizGatePurpose.ALARM_DISMISSAL
+    val isAppUnlockGate = challenge.purpose == QuizGatePurpose.APP_LIMIT_UNLOCK
+    val isLimitSettingsGate = challenge.purpose == QuizGatePurpose.LIMIT_SETTINGS_UNLOCK
+    val isGateMode = isAlarmGate || isAppUnlockGate || isLimitSettingsGate
+
+    BackHandler {
+        if (!isAlarmGate || challenge.isCompleted) {
+            onDismiss()
+        }
+    }
+
+    DisposableEffect(isAlarmGate, challenge.isCompleted, isMuted) {
+        var mediaPlayer: MediaPlayer? = null
+        if (isAlarmGate && !challenge.isCompleted && !isMuted && challenge.volumeLevel > 0) {
+            try {
+                val alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                    ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                if (alarmUri != null) {
+                    mediaPlayer = MediaPlayer().apply {
+                        setAudioAttributes(
+                            AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_ALARM)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                                .build()
+                        )
+                        setDataSource(context, alarmUri)
+                        isLooping = true
+                        val vol = (challenge.volumeLevel / 100f).coerceIn(0.05f, 1f)
+                        setVolume(vol, vol)
+                        prepare()
+                        start()
+                    }
+                }
+            } catch (_: Exception) {
+                mediaPlayer?.release()
+                mediaPlayer = null
+            }
+        }
+        onDispose {
+            try {
+                if (mediaPlayer?.isPlaying == true) mediaPlayer.stop()
+                mediaPlayer?.release()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    val accentColor = when (challenge.purpose) {
+        QuizGatePurpose.ALARM_DISMISSAL -> WarmAmber
+        QuizGatePurpose.APP_LIMIT_UNLOCK -> CoralAlert
+        QuizGatePurpose.LIMIT_SETTINGS_UNLOCK -> CoralAlert
+        QuizGatePurpose.PRACTICE -> ElectricBlue
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    listOf(MidnightNavy, MaterialTheme.colorScheme.surface, MidnightNavy)
+                )
+            )
+            .statusBarsPadding()
+            .navigationBarsPadding()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .widthIn(max = 600.dp)
+                .align(Alignment.Center)
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .background(accentColor.copy(alpha = 0.18f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (isAppUnlockGate || isLimitSettingsGate) Icons.Filled.LockOpen else Icons.Filled.Alarm,
+                            contentDescription = "Challenge active",
+                            tint = accentColor
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column {
+                        Text(
+                            text = when (challenge.purpose) {
+                                QuizGatePurpose.ALARM_DISMISSAL -> "ALARM WAKE-UP QUIZ GATE"
+                                QuizGatePurpose.APP_LIMIT_UNLOCK -> "APP-LIMIT UNLOCK QUIZ GATE"
+                                QuizGatePurpose.LIMIT_SETTINGS_UNLOCK -> "MANDATORY 5/5 LIMIT CHALLENGE"
+                                QuizGatePurpose.PRACTICE -> "STUDY PRACTICE QUIZ"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = accentColor
+                        )
+                        Text(
+                            text = challenge.title,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                    }
+                }
+                Row {
+                    if (isAlarmGate && !challenge.isCompleted) {
+                        IconButton(
+                            onClick = { isMuted = !isMuted },
+                            modifier = Modifier.testTag("alarm_mute_button")
+                        ) {
+                            Icon(
+                                imageVector = if (isMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
+                                contentDescription = if (isMuted) "Unmute alarm" else "Mute alarm",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    if (!isAlarmGate || challenge.isCompleted) {
+                        IconButton(
+                            onClick = onDismiss,
+                            modifier = Modifier.testTag("close_quiz_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Close,
+                                contentDescription = "Close quiz",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            val totalDenominator = if (isGateMode) {
+                challenge.requiredCorrectCount.coerceAtLeast(1)
+            } else {
+                challenge.questionPool.size.coerceAtLeast(1)
+            }
+            val currentNumerator = if (challenge.isCompleted) {
+                totalDenominator
+            } else if (isGateMode) {
+                challenge.solvedCorrectCount
+            } else {
+                challenge.poolIndex + 1
+            }
+
+            LinearProgressIndicator(
+                progress = { (currentNumerator.toFloat() / totalDenominator.toFloat()).coerceIn(0f, 1f) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(4.dp)),
+                color = accentColor,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant
+            )
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            if (challenge.isCompleted) {
+                val accuracy = if (challenge.totalAttemptedCount > 0) {
+                    ((challenge.solvedCorrectCount * 100) / challenge.totalAttemptedCount).coerceIn(0, 100)
+                } else 100
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MintSuccess.copy(alpha = 0.5f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.CheckCircle,
+                            contentDescription = "Completed",
+                            tint = MintSuccess,
+                            modifier = Modifier.size(56.dp)
+                        )
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Text(
+                            text = when (challenge.purpose) {
+                                QuizGatePurpose.ALARM_DISMISSAL -> "Alarm Dismissed!"
+                                QuizGatePurpose.APP_LIMIT_UNLOCK -> "Focus Shield Unlocked!"
+                                QuizGatePurpose.LIMIT_SETTINGS_UNLOCK -> "Settings Unlocked (5/5)!"
+                                QuizGatePurpose.PRACTICE -> "Quiz Complete!"
+                            },
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Solved ${challenge.solvedCorrectCount} (${accuracy}% accuracy across ${challenge.totalAttemptedCount} tries)",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MintSuccess
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = when (challenge.purpose) {
+                                QuizGatePurpose.ALARM_DISMISSAL -> "Wake-up streak & curriculum mastery updated."
+                                QuizGatePurpose.APP_LIMIT_UNLOCK -> "Distracting apps unlocked with +15 min study break allowance."
+                                QuizGatePurpose.LIMIT_SETTINGS_UNLOCK -> "Unlocked for a single edit session. Save or lock when finished."
+                                QuizGatePurpose.PRACTICE -> "Your curriculum progression score has been updated."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(22.dp))
+                        Button(
+                            onClick = onDismiss,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp)
+                                .testTag("finish_quiz_button"),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MintSuccess,
+                                contentColor = MidnightNavy
+                            )
+                        ) {
+                            Text("Return to FocusGuard", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            } else if (challenge.questionPool.isNotEmpty()) {
+                val question = challenge.questionPool[challenge.poolIndex % challenge.questionPool.size]
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (isGateMode) {
+                            "Solved ${challenge.solvedCorrectCount} / ${challenge.requiredCorrectCount} Required"
+                        } else {
+                            "Question ${challenge.poolIndex + 1} of ${challenge.questionPool.size}"
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        color = accentColor
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (question.subject.isNotBlank()) {
+                            Surface(
+                                color = ElectricBlue.copy(alpha = 0.16f),
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text(
+                                    text = question.subject,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = ElectricBlue,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(
+                                text = "${question.difficulty} · ${if (question.isShortAnswer) "Recall" else "MCQ"}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = WarmAmber,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Text(
+                    text = question.question,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+
+                Spacer(modifier = Modifier.height(20.dp))
+
+                if (question.isShortAnswer) {
+                    OutlinedTextField(
+                        value = challenge.typedAnswer,
+                        onValueChange = onUpdateTypedAnswer,
+                        enabled = !challenge.hasSubmittedCurrent,
+                        label = { Text("Type your short answer...") },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("quiz_short_answer_input"),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = accentColor,
+                            unfocusedBorderColor = SlateOutline
+                        )
+                    )
+                } else {
+                    question.options.forEachIndexed { idx, optionText ->
+                        val isSelected = challenge.selectedOption == idx
+                        val isCorrectOption = idx.toLong() == question.correctIndex
+                        val borderColor = when {
+                            challenge.hasSubmittedCurrent && isCorrectOption -> MintSuccess
+                            challenge.hasSubmittedCurrent && isSelected && !isCorrectOption -> CoralAlert
+                            isSelected -> ElectricBlue
+                            else -> SlateOutline
+                        }
+                        val bgColor = when {
+                            challenge.hasSubmittedCurrent && isCorrectOption -> MintSuccess.copy(alpha = 0.14f)
+                            challenge.hasSubmittedCurrent && isSelected && !isCorrectOption -> CoralAlert.copy(alpha = 0.14f)
+                            isSelected -> ElectricBlue.copy(alpha = 0.14f)
+                            else -> MaterialTheme.colorScheme.surface
+                        }
+
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 6.dp)
+                                .clickable(enabled = !challenge.hasSubmittedCurrent) {
+                                    onSelectOption(idx)
+                                }
+                                .testTag("quiz_option_$idx"),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = bgColor),
+                            border = BorderStroke(1.5.dp, borderColor)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .background(borderColor.copy(alpha = 0.22f), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = ('A' + idx).toString(),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = borderColor
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Text(
+                                    text = optionText,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (challenge.hasSubmittedCurrent) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (challenge.currentWasCorrect) MintSuccess.copy(alpha = 0.15f) else WarmAmberContainer,
+                        border = BorderStroke(
+                            1.2.dp,
+                            if (challenge.currentWasCorrect) MintSuccess.copy(alpha = 0.7f) else WarmAmber
+                        )
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = if (challenge.currentWasCorrect) Icons.Filled.CheckCircle else Icons.Filled.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = if (challenge.currentWasCorrect) MintSuccess else WarmAmber,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = if (challenge.currentWasCorrect) {
+                                        "Correct Answer!"
+                                    } else if (challenge.hasFailedStrictChallenge) {
+                                        "5/5 Challenge Failed — Limit Stays Enforced"
+                                    } else if (isGateMode) {
+                                        "Incorrect — Study Concept & Try a Fresh Question"
+                                    } else {
+                                        "Concept Review"
+                                    },
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (challenge.currentWasCorrect) MintSuccess else if (challenge.hasFailedStrictChallenge) CoralAlert else WarmAmber
+                                )
+                            }
+                            if (!challenge.currentWasCorrect && question.correctDisplayText().isNotBlank()) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = "Correct Answer: ${question.correctDisplayText()}",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            if (question.explanation.isNotBlank()) {
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = question.explanation,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                val canSubmit = if (question.isShortAnswer) {
+                    challenge.typedAnswer.isNotBlank()
+                } else {
+                    challenge.selectedOption != null
+                }
+
+                if (!challenge.hasSubmittedCurrent) {
+                    Button(
+                        onClick = onSubmitAnswer,
+                        enabled = canSubmit,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(54.dp)
+                            .testTag("submit_quiz_answer_button"),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = accentColor,
+                            contentColor = MidnightNavy
+                        )
+                    ) {
+                        Text("Check Answer", fontWeight = FontWeight.Bold)
+                    }
+                } else {
+                    val willComplete = if (challenge.hasFailedStrictChallenge) {
+                        false
+                    } else if (isGateMode) {
+                        challenge.solvedCorrectCount >= challenge.requiredCorrectCount
+                    } else {
+                        challenge.poolIndex + 1 >= challenge.questionPool.size
+                    }
+                    Button(
+                        onClick = onNextQuestion,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(54.dp)
+                            .testTag("next_quiz_question_button"),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = when {
+                                challenge.hasFailedStrictChallenge -> CoralAlert
+                                willComplete || challenge.currentWasCorrect -> MintSuccess
+                                else -> WarmAmber
+                            },
+                            contentColor = MidnightNavy
+                        )
+                    ) {
+                        Text(
+                            text = when {
+                                challenge.hasFailedStrictChallenge -> "Reset 5-Question Challenge (0/5)"
+                                willComplete -> "Finish & Unlock"
+                                isGateMode && !challenge.currentWasCorrect -> "Load Fresh Question"
+                                else -> "Next Question"
+                            },
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
