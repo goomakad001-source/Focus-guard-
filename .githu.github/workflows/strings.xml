@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">FocusGuard AI</string>
+    <string name="tab_alarms_ai">Alarms &amp; AI</string>
+    <string name="tab_study_hub">Study Hub</string>
+    <string name="tab_focus_limits">Focus Limits</string>
+    <string name="tab_progress">Progress</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="tagline">Smart study alarms, AI question banks, and distraction shields.</string>
+    <string name="manual_alarm_cta">+ Manual Alarm</string>
+    <string name="ask_ai_hint">Ask FocusGuard AI about your subjects or study plan...</string>
+    <string name="todays_study_log">Today\'s Study Log</string>
+    <string name="usage_access_title">Enable Usage Access</string>
+    <string name="usage_access_desc">Grant Android Usage Access to measure real screen time across distracting apps.</string>
+    <string name="overlay_access_title">Display Over Other Apps</string>
+    <string name="overlay_access_desc">Allow FocusGuard AI to launch the full-screen Focus Shield overlay when a blocked app crosses your daily limit.</string>
+    <string name="focus_shield_title">Focus Shield Blocked This App</string>
+    <string name="return_to_study_dashboard">Return to Study Dashboard</string>
+</resources>
